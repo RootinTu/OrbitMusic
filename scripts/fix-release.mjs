@@ -135,21 +135,16 @@ if (!privateKeyPem) {
   console.error(`缺少更新清单签名私钥：请设置 ORBIT_UPDATE_PRIVATE_KEY 或在 ${privateKeyPath} 放置 Ed25519 私钥`);
   process.exit(1);
 }
-const outputDir = process.env.ORBIT_BUILD_OUTPUT || path.join(os.tmpdir(), 'orbit-build');
-const localManifestPath = path.join(outputDir, 'latest.yml');
-let manifestBytes;
-if (existsSync(localManifestPath)) {
-  manifestBytes = readFileSync(localManifestPath);
-} else {
-  const remoteManifest = primary.assets.find(a => a.name === 'latest.yml');
-  if (!remoteManifest) {
-    console.error('[fix-release] 主 Release 缺少 latest.yml，无法签发签名');
-    process.exit(1);
-  }
-  manifestBytes = Buffer.from(await (await fetch(remoteManifest.url, {
-    headers: { ...headers, Accept: 'application/octet-stream' },
-  })).arrayBuffer());
+// 始终以 GitHub Release 上实际托管的 latest.yml 字节为准签发 latest.yml.sig，
+// 避免已有正式 Release 跳过上传本地 latest.yml 时出现「签名与线上清单不匹配」。
+const remoteManifest = primary.assets.find(a => a.name === 'latest.yml');
+if (!remoteManifest) {
+  console.error('[fix-release] 主 Release 缺少 latest.yml，无法签发签名');
+  process.exit(1);
 }
+const manifestBytes = Buffer.from(await (await fetch(remoteManifest.url, {
+  headers: { ...headers, Accept: 'application/octet-stream' },
+})).arrayBuffer());
 const manifestSig = signManifestContent(manifestBytes, privateKeyPem);
 if (!verifyManifestSignature(manifestBytes, manifestSig)) {
   console.error('[fix-release] 私钥与客户端内嵌 Ed25519 公钥不匹配，已中止发布');
