@@ -128,8 +128,9 @@ for (const dup of mine) {
 // 为 latest.yml 生成并上传 Ed25519 数字签名（latest.yml.sig），防第三方更新镜像篡改清单
 const privateKeyPath = process.env.ORBIT_UPDATE_PRIVATE_KEY_PATH
   || path.join(os.homedir(), '.orbit-release', 'manifest-ed25519.pem');
-const privateKeyPem = process.env.ORBIT_UPDATE_PRIVATE_KEY
-  || (existsSync(privateKeyPath) ? readFileSync(privateKeyPath, 'utf8') : '');
+const rawPrivateKey = (process.env.ORBIT_UPDATE_PRIVATE_KEY
+  || (existsSync(privateKeyPath) ? readFileSync(privateKeyPath, 'utf8') : '')).trim();
+const privateKeyPem = rawPrivateKey.includes('\\n') ? rawPrivateKey.replace(/\\n/g, '\n') : rawPrivateKey;
 if (!privateKeyPem) {
   console.error(`缺少更新清单签名私钥：请设置 ORBIT_UPDATE_PRIVATE_KEY 或在 ${privateKeyPath} 放置 Ed25519 私钥`);
   process.exit(1);

@@ -96,6 +96,19 @@ npm run build
 
 ## Windows 构建与发布
 
+### 方式一：GitHub Actions 云端自动发布（推荐，不限电脑）
+
+在仓库 **Settings → Secrets and variables → Actions** 配置 `ORBIT_UPDATE_PRIVATE_KEY`（Ed25519 更新清单签名私钥；如需 EXE 代码签名可额外配置 `CSC_LINK` 和 `CSC_KEY_PASSWORD`）后，在任意电脑更新 `package.json` 版本号并推送版本标签即可自动构建、签名并发布：
+
+```powershell
+git tag v2.2.8
+git push origin v2.2.8
+```
+
+也可以在 GitHub **Actions → Release Windows App** 页面点击 **Run workflow** 手动触发。
+
+### 方式二：本地构建发布
+
 ```powershell
 npm run release
 ```

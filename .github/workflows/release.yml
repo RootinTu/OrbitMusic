@@ -1,0 +1,68 @@
+name: Release Windows App
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-windows:
+    name: Build & Publish Windows Release
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Validate release version and signing secret
+        shell: pwsh
+        env:
+          ORBIT_UPDATE_PRIVATE_KEY: ${{ secrets.ORBIT_UPDATE_PRIVATE_KEY }}
+        run: |
+          $pkgVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          Write-Host "package.json version: $pkgVersion"
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $expectedTag = "v$pkgVersion"
+            if ("${{ github.ref_name }}" -ne $expectedTag) {
+              Write-Error "Tag '${{ github.ref_name }}' 与 package.json 版本 '$pkgVersion' 不一致（期望 '$expectedTag'）。"
+              exit 1
+            }
+          }
+          if ([string]::IsNullOrWhiteSpace($env:ORBIT_UPDATE_PRIVATE_KEY)) {
+            Write-Error "缺少仓库 Secret: ORBIT_UPDATE_PRIVATE_KEY（Ed25519 更新清单签名私钥）。请先在 Settings -> Secrets and variables -> Actions 中配置。"
+            exit 1
+          }
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build, sign manifest and publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ORBIT_UPDATE_PRIVATE_KEY: ${{ secrets.ORBIT_UPDATE_PRIVATE_KEY }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: npm run release
+
+      - name: Verify live Ed25519 update signature
+        shell: pwsh
+        run: |
+          $pkgVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          node -e "import('./desktop/update-download.mjs').then(async ({ checkForVerifiedUpdate }) => { const res = await checkForVerifiedUpdate('0.0.0'); console.log(JSON.stringify({ available: res.available, version: res.info?.version, source: res.source })); if (!res.available || res.info?.version !== process.argv[1]) process.exit(1); })" "$pkgVersion"
