@@ -1,0 +1,102 @@
+name: Deploy Web to Server
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'src/**'
+      - 'public/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.js'
+      - '.github/workflows/deploy-web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Build & Sync dist to /www/wwwroot/web
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check deployment secrets
+        id: check
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_PASSWORD: ${{ secrets.DEPLOY_PASSWORD }}
+        run: |
+          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ] || { [ -z "$DEPLOY_SSH_KEY" ] && [ -z "$DEPLOY_PASSWORD" ]; }; then
+            echo "::warning::未配置服务器部署 Secrets（DEPLOY_HOST、DEPLOY_USER 以及 DEPLOY_SSH_KEY 或 DEPLOY_PASSWORD），本次跳过自动同步。"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.check.outputs.ready == 'true'
+        run: npm ci
+
+      - name: Build production web bundle
+        if: steps.check.outputs.ready == 'true'
+        run: npm run build
+
+      - name: Sync dist/ to server via rsync over SSH
+        if: steps.check.outputs.ready == 'true'
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_PASSWORD: ${{ secrets.DEPLOY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          PORT="${DEPLOY_PORT:-22}"
+          TARGET_PATH="${DEPLOY_PATH:-/www/wwwroot/web}"
+          TARGET_PATH="${TARGET_PATH%/}"
+
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          ssh-keyscan -p "$PORT" -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+          RSYNC_OPTS=(
+            -avz
+            --delete
+            --exclude=.user.ini
+            --exclude=.htaccess
+            --exclude=.well-known
+          )
+
+          if [ -n "$DEPLOY_SSH_KEY" ]; then
+            KEY_FILE="$(mktemp)"
+            trap 'rm -f "$KEY_FILE"' EXIT
+            printf '%s\n' "$DEPLOY_SSH_KEY" | sed 's/\\n/\n/g' > "$KEY_FILE"
+            chmod 600 "$KEY_FILE"
+            SSH_CMD="ssh -i $KEY_FILE -p $PORT -o StrictHostKeyChecking=accept-new"
+            $SSH_CMD "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$TARGET_PATH'"
+            rsync "${RSYNC_OPTS[@]}" -e "$SSH_CMD" dist/ "$DEPLOY_USER@$DEPLOY_HOST:$TARGET_PATH/"
+          else
+            sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+            export SSHPASS="$DEPLOY_PASSWORD"
+            SSH_CMD="ssh -p $PORT -o StrictHostKeyChecking=accept-new"
+            sshpass -e $SSH_CMD "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$TARGET_PATH'"
+            sshpass -e rsync "${RSYNC_OPTS[@]}" -e "$SSH_CMD" dist/ "$DEPLOY_USER@$DEPLOY_HOST:$TARGET_PATH/"
+          fi
