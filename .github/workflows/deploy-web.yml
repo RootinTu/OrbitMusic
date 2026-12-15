@@ -88,7 +88,7 @@ jobs:
           if [ -n "$DEPLOY_SSH_KEY" ]; then
             KEY_FILE="$(mktemp)"
             trap 'rm -f "$KEY_FILE"' EXIT
-            printf '%s\n' "$DEPLOY_SSH_KEY" | sed 's/\\n/\n/g' > "$KEY_FILE"
+            printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > "$KEY_FILE"
             chmod 600 "$KEY_FILE"
             SSH_CMD="ssh -i $KEY_FILE -p $PORT -o StrictHostKeyChecking=accept-new"
             $SSH_CMD "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$TARGET_PATH'"
