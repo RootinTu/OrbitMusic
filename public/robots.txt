@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /*?web=
+Disallow: /*?app=
+Disallow: /*?play=
+
+Sitemap: https://music.likeasuka.icu/sitemap.xml
