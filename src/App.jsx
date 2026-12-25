@@ -86,7 +86,7 @@ if (!storedPlaylist.library?.list().some(item => item.id === storedPlaylist.id))
 if (initialActiveLibrary) switchImportedTracks(initialActiveLibrary);
 
 // 模式 4 是 GPU 地形：走独立的 WebGL 画布，前面四种仍是原来的 Canvas 2D 画法
-const backdropNames = ['声波地形', '光门走廊', '镜面水波'];
+const backdropNames = ['声波地形', '光门走廊', '镜面水波', '圣诞星夜'];
 
 function readBackdropMode() {
   try {
@@ -243,7 +243,7 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [selected, setSelected] = useState(null);
   const [toastText, setToastText] = useState('');
-  // 记忆上次选择的 3D 律动背景，点击右下角 ✦ 在三套 3D 律动背景间轮换。
+  // 记忆上次选择的 3D 律动背景，点击右下角 ✦ 在四套 3D 律动背景间轮换。
   const [backdropMode, setBackdropMode] = useState(readBackdropMode);
   const [zoom, setZoom] = useState(1);
   const [preparing, setPreparing] = useState(false);

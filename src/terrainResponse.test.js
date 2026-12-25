@@ -4,6 +4,7 @@ import { createTerrainResponse, stepTerrainResponse, LOW_BAND_LIMITS } from './t
 import { createTerrainGL } from './terrainGL.js';
 import { createBeatCorridorGL } from './beatCorridorGL.js';
 import { createWaterSurfaceGL } from './waterSurfaceGL.js';
+import { createChristmasSnowGL } from './christmasSnowGL.js';
 
 const sample = (state, overrides = {}) => stepTerrainResponse(state, {
   subBass: 0.55, bass: 0.55, playing: true, dt: 1 / 60, ...overrides,
@@ -274,5 +275,37 @@ test('createWaterSurfaceGL spawns beat and vocal/piano ripples on moonlit water 
   const afterCooldown = (uniforms.get('uRippleMeta[0]') || []).filter((v, i) => i % 2 === 0 && v > 0.5).length;
   assert.equal(afterCooldown, 2);
   water.dispose();
+  assert.equal(deletedProgram, true);
+});
+
+test('createChristmasSnowGL renders starlight tree, upward beat pulses, 16-band spectrum, and disposes cleanly', () => {
+  const uniforms = new Map();
+  let drawCalls = 0;
+  let deletedProgram = false;
+  const gl = new Proxy({
+    getShaderParameter: () => true,
+    getProgramParameter: () => true,
+    getUniformLocation: (_, name) => name,
+    uniform1f: (name, value) => uniforms.set(name, value),
+    uniform2f: (name, x, y) => uniforms.set(name, [x, y]),
+    uniform1fv: (name, values) => uniforms.set(name, [...values]),
+    uniform4fv: (name, values) => uniforms.set(name, [...values]),
+    drawArrays: () => { drawCalls += 1; },
+    deleteProgram: () => { deletedProgram = true; },
+  }, { get: (target, name) => name in target ? target[name] : (/^[A-Z_]+$/.test(name) ? 0 : () => ({})) });
+  const canvas = { width: 800, height: 600, getContext: () => gl };
+  const xmas = createChristmasSnowGL(canvas);
+  xmas.resize(1440, 900, 1);
+  const bins = new Uint8Array(512).fill(145);
+  xmas.frame({ time: 0.4, dt: 1 / 60, bins, sampleRate: 44100, energy: 0.55, onset: 0.9, onsetHigh: 0.75, kickEnvelope: 0.65, playing: true });
+  assert.equal(drawCalls, 2);
+  assert.equal((uniforms.get('uSpectrum[0]') || []).length, 16);
+  assert.ok(uniforms.get('uBeatPulse') > 0);
+  assert.ok(uniforms.get('uShimmer') > 0);
+  assert.ok(uniforms.get('uWindPhase') > 0);
+  const pulses = uniforms.get('uPulses[0]') || [];
+  const activePulses = [0, 1, 2, 3].filter(i => pulses[i * 4 + 3] > 0.5).length;
+  assert.equal(activePulses, 1);
+  xmas.dispose();
   assert.equal(deletedProgram, true);
 });

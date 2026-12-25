@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createTerrainGL } from './terrainGL.js';
 import { createBeatCorridorGL } from './beatCorridorGL.js';
 import { createWaterSurfaceGL } from './waterSurfaceGL.js';
+import { createChristmasSnowGL } from './christmasSnowGL.js';
 import { canUseTerrainGL } from './runtimeEnv.js';
 import {
   fetchLatestReleaseInfo,
@@ -12,6 +13,7 @@ import pkg from '../package.json';
 import './landing.css';
 
 const SCENES = [
+  { id: 'christmas', label: '圣诞星夜', desc: '3D 螺旋星光圣诞树 · 极光飘雪与冰湖倒影' },
   { id: 'water', label: '镜面水波', desc: '黑曜石月光水面 · 菲涅尔反光与克制涟漪' },
   { id: 'corridor', label: '光门走廊', desc: '螺旋八边形光门 · 节拍冲击波与镜面地板' },
   { id: 'terrain', label: '声波地形', desc: '3D 立体柱阵声场 · 实时频谱起伏扩散' },
@@ -25,8 +27,8 @@ const FEATURES = [
   },
   {
     eyebrow: '3D AUDIO REACTIVE',
-    title: '三套 WebGL2 律动背景',
-    body: '内置镜面水波、光门走廊与声波地形三套实时 3D 渲染引擎，随音频低频节拍与旋律能量自然呼吸。',
+    title: '四套 WebGL2 律动背景',
+    body: '内置圣诞星夜、镜面水波、光门走廊与声波地形四套实时 3D 渲染引擎，随音频低频节拍与旋律能量自然呼吸。',
   },
   {
     eyebrow: 'MUSIC BRIDGE',
@@ -51,7 +53,7 @@ const FEATURES = [
 ];
 
 function buildSimulatedAudio(time, prevBeatIdx, sceneId) {
-  const bpm = sceneId === 'water' ? 78 : 112;
+  const bpm = sceneId === 'water' ? 78 : sceneId === 'christmas' ? 88 : 112;
   const period = 60 / bpm;
   const beatIdx = Math.floor(time / period);
   const phase = (time % period) / period;
@@ -159,7 +161,9 @@ export default function LandingPage({ onLaunchWeb }) {
           ? createBeatCorridorGL(canvas, { mobile: false })
           : sceneId === 'terrain'
             ? createTerrainGL(canvas, { mobile: false })
-            : createWaterSurfaceGL(canvas, { mobile: false });
+            : sceneId === 'christmas'
+              ? createChristmasSnowGL(canvas, { mobile: false })
+              : createWaterSurfaceGL(canvas, { mobile: false });
         rendererRef.current = next;
         canvas.style.display = 'block';
         resize();
@@ -254,7 +258,7 @@ export default function LandingPage({ onLaunchWeb }) {
           </h1>
           <p className="landing-subtitle">
             ORBIT Music 是一款面向 Windows 的液态玻璃 3D 桌面音乐播放器。
-            融合 WebGPU 实时背景折射、三套 WebGL2 音频律动背景、三平台音乐桥与逐字高亮歌词，让每一首歌都拥有专属空间。
+            融合 WebGPU 实时背景折射、四套 WebGL2 音频律动背景、三平台音乐桥与逐字高亮歌词，让每一首歌都拥有专属空间。
           </p>
 
           <div className="landing-cta-group">

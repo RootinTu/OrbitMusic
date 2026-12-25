@@ -3,6 +3,7 @@ import { tracks } from './tracks.js';
 import { createTerrainGL } from './terrainGL.js';
 import { createBeatCorridorGL } from './beatCorridorGL.js';
 import { createWaterSurfaceGL } from './waterSurfaceGL.js';
+import { createChristmasSnowGL } from './christmasSnowGL.js';
 import { fitCardSphere, projectCardY } from './sphereLayout.js';
 import { CardArtistTicker, Icon, LiquidArt } from './OrbitIcons.jsx';
 import LyricsPanel from './LyricsPanel.jsx';
@@ -61,7 +62,7 @@ export default function Universe({ current, playing, currentTime, duration, onSe
     propsRef.current = { current, playing, zoom, backdropMode };
   }, [current, playing, zoom, backdropMode]);
 
-  // GPU 3D 背景（0 声波地形 / 1 光门走廊 / 2 镜面水波）在支持 WebGL2 的桌面端启用；
+  // GPU 3D 背景（0 声波地形 / 1 光门走廊 / 2 镜面水波 / 3 圣诞星夜）在支持 WebGL2 的桌面端启用；
   // 切换模式时平滑淡出旧画布并在下一帧淡入新场景，避免 WebGL 重建时的硬切闪烁。
   useEffect(() => {
     const glCanvas = glCanvasRef.current;
@@ -71,7 +72,13 @@ export default function Universe({ current, playing, currentTime, duration, onSe
       glCanvas.style.display = 'none';
       return undefined;
     }
-    const desiredKind = backdropMode === 1 ? 'corridor' : backdropMode === 2 ? 'water' : 'terrain';
+    const desiredKind = backdropMode === 1
+      ? 'corridor'
+      : backdropMode === 2
+        ? 'water'
+        : backdropMode === 3
+          ? 'christmas'
+          : 'terrain';
     const currentRenderer = glTerrainRef.current;
     if (currentRenderer && currentRenderer._kind === desiredKind) {
       glCanvas.style.display = 'block';
@@ -94,7 +101,9 @@ export default function Universe({ current, playing, currentTime, duration, onSe
             ? createBeatCorridorGL(glCanvas, { mobile: false })
             : desiredKind === 'water'
               ? createWaterSurfaceGL(glCanvas, { mobile: false })
-              : createTerrainGL(glCanvas, { mobile: false });
+              : desiredKind === 'christmas'
+                ? createChristmasSnowGL(glCanvas, { mobile: false, offset: true })
+                : createTerrainGL(glCanvas, { mobile: false });
           if (nextRenderer) nextRenderer._kind = desiredKind;
           glTerrainRef.current = nextRenderer;
         } catch (error) {
