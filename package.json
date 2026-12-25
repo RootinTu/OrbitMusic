@@ -1,7 +1,7 @@
 {
   "name": "orbit-music",
   "private": true,
-  "version": "2.2.8",
+  "version": "2.2.9",
   "description": "ORBIT liquid-glass music universe with QQ Music, Netease Cloud Music and Kugou Music bridges",
   "author": "ORBIT Music",
   "type": "module",
@@ -68,7 +68,7 @@
       "installerIcon": "desktop/icons/orbit.ico",
       "uninstallerIcon": "desktop/icons/orbit.ico",
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
+      "include": "build/orbit-installer.nsh",
       "createDesktopShortcut": true,
       "shortcutName": "ORBIT Music"
     },

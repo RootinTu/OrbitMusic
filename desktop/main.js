@@ -14,6 +14,7 @@ import {
   checkForVerifiedUpdate, createVersionedTaskQueue,
   downloadVerifiedUpdate, verifyInstallerBeforeLaunch,
 } from './update-download.mjs';
+import { launchUpdate } from './update-install.mjs';
 import {
   KUGOU_HOME, createKugouQrLogin, getKugouSessionStatus, isAllowedKugouAudioUrl,
   kugouSongPage, listKugouAccountSongs, pollKugouQrLogin, readKugouSessionProfile,
@@ -1095,29 +1096,45 @@ handleMainIpc('orbit-download-update', async () => {
     return { ok: false, reason: error?.message || 'download-failed' };
   }
 });
+let installingUpdate = false;
 handleMainIpc('orbit-install-update', async () => {
   if (!updaterEnabled) return { ok: false, reason: 'dev' };
+  if (installingUpdate) return { ok: false, reason: 'installing' };
   if (!downloadedInstallerPath || downloadedInstallerVersion !== pendingUpdateInfo?.version) {
     return { ok: false, reason: 'not-downloaded' };
   }
-  const targetFile = pendingUpdateInfo?.files?.find(item => item?.sha512) || pendingUpdateInfo;
+  installingUpdate = true;
+  const installer = downloadedInstallerPath;
+  const update = pendingUpdateInfo;
+  const targetFile = update.files?.find(item => item?.sha512) || update;
   try {
     await verifyInstallerBeforeLaunch({
-      filePath: downloadedInstallerPath,
-      expectedSha512: targetFile?.sha512 || pendingUpdateInfo?.sha512,
+      filePath: installer,
+      expectedSha512: targetFile?.sha512 || update.sha512,
       expectedSize: targetFile?.size || 0,
     });
   } catch (verifyError) {
+    installingUpdate = false;
     downloadedInstallerPath = '';
     downloadedInstallerVersion = '';
     const message = verifyError?.message || '安装包安全校验未通过';
     emitUpdateState({ phase: 'error', message, version: pendingUpdateInfo?.version });
     return { ok: false, reason: message };
   }
-  const error = await shell.openPath(downloadedInstallerPath);
-  if (error) return { ok: false, reason: error };
+  if (installer !== downloadedInstallerPath || update !== pendingUpdateInfo) {
+    installingUpdate = false;
+    return { ok: false, reason: 'superseded' };
+  }
+  try {
+    await launchUpdate(installer, file => shell.openPath(file));
+  } catch (error) {
+    installingUpdate = false;
+    const message = error?.message || '无法启动更新安装包';
+    emitUpdateState({ phase: 'error', message, version: update.version });
+    return { ok: false, reason: message };
+  }
   isQuitting = true;
-  setTimeout(() => app.quit(), 900);
+  setImmediate(() => app.quit());
   return { ok: true };
 });
 
